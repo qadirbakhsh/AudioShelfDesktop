@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/hold-unsigned-setup.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: audio-shelf-desktop-setup-v101
   cancel-in-progress: true
@@ -13,4 +13,16 @@ jobs:
     if: github.repository == 'qadirbakhsh/AudioShelfDesktop'
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "Unsigned Windows installer publication is on hold."
+      - name: Remove only the original unsigned installer assets if published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets=$(gh release view v1.0.1 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          for asset in AudioShelfDesktop-1.0.1-windows-x64-Setup.exe Windows-Setup-SHA256.txt AudioShelfDesktop-1.0.1-Windows-Installer-Recipe.iss; do
+            if grep -Fxq "$asset" <<< "$assets"; then
+              gh release delete-asset v1.0.1 "$asset" --repo "$GITHUB_REPOSITORY" --yes
+            fi
+          done
+          assets=$(gh release view v1.0.1 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          ! grep -Fxq 'AudioShelfDesktop-1.0.1-windows-x64-Setup.exe' <<< "$assets"
