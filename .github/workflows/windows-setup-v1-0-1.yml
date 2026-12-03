@@ -1,0 +1,104 @@
+name: Windows Setup v1.0.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-setup-v1-0-1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: audio-shelf-desktop-setup-v101
+jobs:
+  setup:
+    if: github.repository == 'qadirbakhsh/AudioShelfDesktop' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: Build and test the Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = (Get-Location).Path
+          $src = Join-Path $root 'installer-source'
+          git init $src
+          git -C $src fetch --depth=1 "https://github.com/$env:GITHUB_REPOSITORY.git" '11dc7695298200560a2f10297fd26c20d5e288d0'
+          if ($LASTEXITCODE) { throw 'Source fetch failed' }
+          git -C $src checkout --detach FETCH_HEAD
+          if ((git -C $src rev-parse HEAD) -ne '11dc7695298200560a2f10297fd26c20d5e288d0') { throw 'Wrong source revision' }
+          node --check "$src/main.cjs"
+          if ($LASTEXITCODE) { throw 'JavaScript syntax check failed' }
+          $pkg = Get-Content "$src/package.json" -Raw | ConvertFrom-Json
+          if ($pkg.version -ne '1.0.1' -or $pkg.devDependencies.electron -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid pinned version' }
+          $electron = $pkg.devDependencies.electron
+          $file = "electron-v$electron-win32-x64.zip"
+          $base = "https://github.com/electron/electron/releases/download/v$electron"
+          Invoke-WebRequest "$base/SHASUMS256.txt" -OutFile sums.txt
+          Invoke-WebRequest "$base/$file" -OutFile $file
+          $line = Get-Content sums.txt | Where-Object { ($_ -split '\s+')[-1].TrimStart('*') -eq $file } | Select-Object -First 1
+          if (!$line -or (Get-FileHash $file -Algorithm SHA256).Hash -ine (($line -split '\s+')[0])) { throw 'Electron checksum mismatch' }
+          Expand-Archive $file -DestinationPath runtime
+          Rename-Item runtime/electron.exe AudioShelfDesktop.exe
+          New-Item -ItemType Directory runtime/resources/app, dist -Force | Out-Null
+          Copy-Item -Path @("$src/main.cjs","$src/package.json","$src/LICENSE","$src/README.md","$src/server.example.json") -Destination runtime/resources/app
+          '{"serverUrl":null}' | Set-Content runtime/resources/app/server-default.json -Encoding ascii
+          @'
+          [Setup]
+          AppId=AudioShelfDesktop-qadirbakhsh
+          AppName=AudioShelfDesktop
+          AppVersion=1.0.1
+          AppPublisher=Qadir Bakhsh
+          AppPublisherURL=https://github.com/qadirbakhsh/AudioShelfDesktop
+          DefaultDirName={localappdata}\Programs\AudioShelfDesktop
+          DefaultGroupName=AudioShelfDesktop
+          DisableDirPage=yes
+          DisableProgramGroupPage=yes
+          PrivilegesRequired=lowest
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          UninstallDisplayIcon={app}\AudioShelfDesktop.exe
+          OutputDir=dist
+          OutputBaseFilename=AudioShelfDesktop-1.0.1-windows-x64-Setup
+          Compression=lzma2/fast
+          SolidCompression=yes
+          [Files]
+          Source: "runtime\*"; DestDir: "{app}"; Excludes: "server-default.json"; Flags: recursesubdirs createallsubdirs
+          Source: "runtime\resources\app\server-default.json"; DestDir: "{app}\resources\app"; DestName: "server.json"; Flags: onlyifdoesntexist uninsneveruninstall
+          [Icons]
+          Name: "{group}\AudioShelfDesktop"; Filename: "{app}\AudioShelfDesktop.exe"
+          Name: "{group}\Configure Audiobookshelf server"; Filename: "{sys}\notepad.exe"; Parameters: """{app}\resources\app\server.json"""
+          '@ | Set-Content AudioShelfDesktop.iss -Encoding ascii
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (!$iscc) { $iscc = Join-Path "${env:ProgramFiles(x86)}" 'Inno Setup 6\ISCC.exe' }
+          if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) { throw 'Inno Setup is unavailable' }
+          & $iscc AudioShelfDesktop.iss
+          if ($LASTEXITCODE) { throw 'Installer compilation failed' }
+          $exe = Join-Path $root 'dist\AudioShelfDesktop-1.0.1-windows-x64-Setup.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($p.ExitCode) { throw "Installation test failed: $($p.ExitCode)" }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\AudioShelfDesktop'
+          if (!(Test-Path "$app\AudioShelfDesktop.exe" -PathType Leaf)) { throw 'Application executable not installed' }
+          if (!(Test-Path "$app\unins000.exe" -PathType Leaf)) { throw 'Uninstaller missing' }
+          $conf = Get-Content "$app\resources\app\server.json" -Raw | ConvertFrom-Json
+          if ($null -ne $conf.serverUrl) { throw 'Unexpected default server address' }
+          $out = Join-Path $root 'dist\Windows-Setup-SHA256.txt'
+          "$((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower())  $(Split-Path $exe -Leaf)" | Set-Content $out -Encoding ascii
+          Copy-Item AudioShelfDesktop.iss dist/AudioShelfDesktop-1.0.1-Windows-Installer-Recipe.iss
+      - name: Attach the installer to the audited release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $ready = $false
+          $ProgressPreference = 'SilentlyContinue'
+          for ($i=0; $i -lt 44; $i++) {
+            $tag = gh api "repos/$repo/git/ref/tags/v1.0.1" --jq '.object.sha' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $tag -eq '11dc7695298200560a2f10297fd26c20d5e288d0') {
+              $release = gh release view v1.0.1 --repo $repo --json isDraft 2>$null
+              if ($LASTEXITCODE -eq 0 -and -not ($release | ConvertFrom-Json).isDraft) { $ready = $true; break }
+            }
+            Start-Sleep -Seconds 15
+          }
+          if (!$ready) { throw 'The expected public v1.0.1 release has not been published' }
+          $files = Get-ChildItem -LiteralPath dist -File | Select-Object -ExpandProperty FullName
+          gh release upload v1.0.1 @files --repo $repo
+          if ($LASTEXITCODE) { throw 'Installer asset upload failed' }
