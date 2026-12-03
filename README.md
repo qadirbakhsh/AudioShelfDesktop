@@ -2,6 +2,17 @@
 
 An unofficial Electron wrapper for the Audiobookshelf web interface. It connects to an existing Audiobookshelf server; it does not run or configure one. This project is not affiliated with Audiobookshelf.
 
+## Install on 64-bit Ubuntu or Debian
+
+Download the `amd64.deb` from [GitHub Releases](https://github.com/qadirbakhsh/AudioShelfDesktop/releases), then install the downloaded file:
+
+```sh
+sudo apt install ./audio-shelf-desktop_1.0.1_amd64.deb
+audio-shelf-desktop --configure
+```
+
+Set `serverUrl` to your Audiobookshelf server's HTTPS URL. Then open **AudioShelfDesktop** from the application menu. The default config path is `~/.config/audio-shelf-desktop/server.json`. The package does not include a server address or an account. This package targets Ubuntu 24.04 and compatible Debian-based x64 desktops; verify the package checksums before installation.
+
 ## Run from source on Windows
 
 Install Node.js LTS (including npm). Open PowerShell in this folder and run:

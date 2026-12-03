@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 function serverUrl(value) {
-  if (typeof value !== 'string') throw new Error('Set serverUrl in server.json.');
+  if (typeof value !== 'string' || !value.trim()) throw new Error('Enter your Audiobookshelf HTTPS URL in the configuration file.');
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
     throw new Error('Use a trusted HTTPS server URL without credentials, a query, or a fragment.');
@@ -17,13 +17,14 @@ app.setPath('userData', path.join(app.getPath('appData'), 'Shelf Desktop'));
 
 app.whenReady().then(async () => {
   let server;
+  const configPath = process.env.AUDIO_SHELF_CONFIG || path.join(__dirname, 'server.json');
   try {
-    const settings = fs.readFileSync(path.join(__dirname, 'server.json'), 'utf8').replace(/^\uFEFF/, '');
+    const settings = fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '');
     server = serverUrl(JSON.parse(settings).serverUrl);
   } catch (error) {
     dialog.showErrorBox('Configure Shelf Desktop', error.code === 'ENOENT'
       ? 'Copy server.example.json to server.json and enter your server HTTPS URL.'
-      : error.message);
+      : error.message + '\n\nConfiguration: ' + configPath);
     app.quit();
     return;
   }

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=AudioShelfDesktop
+Comment=Unofficial Audiobookshelf desktop player
+Exec=audio-shelf-desktop
+Icon=audio-headphones
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Player;
+Actions=Configure;
+
+[Desktop Action Configure]
+Name=Configure server
+Exec=audio-shelf-desktop --configure
