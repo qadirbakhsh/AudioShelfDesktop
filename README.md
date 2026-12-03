@@ -7,25 +7,26 @@ An unofficial Electron wrapper for the Audiobookshelf web interface. It connects
 Download the `amd64.deb` from [GitHub Releases](https://github.com/qadirbakhsh/AudioShelfDesktop/releases), then install the downloaded file:
 
 ```sh
-sudo apt install ./audio-shelf-desktop_1.0.1_amd64.deb
-audio-shelf-desktop --configure
+sudo apt install ./audio-shelf-desktop_1.0.2_amd64.deb
 ```
 
-Set `serverUrl` to your Audiobookshelf server's HTTPS URL. Then open **AudioShelfDesktop** from the application menu. The default config path is `~/.config/audio-shelf-desktop/server.json`. The package does not include a server address or an account. This package targets Ubuntu 24.04 and compatible Debian-based x64 desktops; verify the package checksums before installation.
+Open **AudioShelfDesktop** from the application menu. On the first launch, enter your own Audiobookshelf HTTPS address and choose **Connect**. To edit it later, choose **Server → Change Server Address**, or run `audio-shelf-desktop --configure`. No server or account is bundled. This package targets Ubuntu 24.04 and compatible Debian-based x64 desktops; verify the package checksum before installation.
+
+## Windows portable download
+
+Extract the Windows ZIP for this version and double-click `AudioShelfDesktop.exe`. The first-run form is the same as on Linux. No unsigned Windows installer is published.
 
 ## Run from source on Windows
 
 Install Node.js LTS (including npm). Open PowerShell in this folder and run:
 
 ```powershell
-Copy-Item server.example.json server.json
-notepad server.json
 npm.cmd install
 npm.cmd run check
 npm.cmd start
 ```
 
-Replace the example URL with the HTTPS address of your own Audiobookshelf server. Sign in inside the app. Do not put passwords or tokens in the configuration. Keep `server.json` private and use a trusted HTTPS certificate. The app restricts navigation to the configured origin; external single sign-on redirects are not supported by this version.
+Enter your own Audiobookshelf HTTPS address in the first-run form. No JSON editing is needed. Sign in inside the app. Do not put passwords or tokens in the configuration. Keep `server.json` private and use a trusted HTTPS certificate. The app restricts navigation to the configured origin; external single sign-on redirects are not supported by this version.
 
 Only the source files and example config belong in Git. Do not commit `server.json`, dependencies, credentials, app profiles, or downloaded runtime binaries.
 

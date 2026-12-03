@@ -8,7 +8,6 @@ if [ ! -e "$config" ]; then
   (set -C; printf '%s\n' '{"serverUrl":null}' >"$config") || [ -f "$config" ]
 fi
 case "${1:-}" in
-  --configure) exec xdg-open "$config" ;;
   --print-config-path) printf '%s\n' "$config"; exit 0 ;;
 esac
 export AUDIO_SHELF_CONFIG="$config"

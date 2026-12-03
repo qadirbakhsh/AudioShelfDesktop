@@ -1,0 +1,62 @@
+name: Package v1.0.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/package-v1-0-2.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'qadirbakhsh/AudioShelfDesktop' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Build Windows and Linux portable archives
+        run: |
+          set -euo pipefail
+          git init
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          npm run check
+          version=$(node -p "require('./package.json').version")
+          electron=$(node -p "require('./package.json').devDependencies.electron")
+          [[ "$version" == 1.0.2 && "$electron" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          mkdir -p work dist
+          base="https://github.com/electron/electron/releases/download/v$electron"
+          curl -fsSL --retry 3 "$base/SHASUMS256.txt" -o work/SHASUMS256.txt
+          for platform in win32 linux; do
+            file="electron-v$electron-$platform-x64.zip"
+            curl -fsSL --retry 3 "$base/$file" -o "work/$file"
+            (cd work; awk -v f="$file" '$2==f || $2=="*"f {print $1"  "f; found=1} END {if (!found) exit 1}' SHASUMS256.txt | sha256sum -c -)
+            root="work/$platform/AudioShelfDesktop"
+            mkdir -p "$root/resources/app"
+            unzip -q "work/$file" -d "$root"
+            cp main.cjs server-config.cjs setup-preload.cjs setup-renderer.js server-setup.html setup.css package.json server.example.json README.md LICENSE "$root/resources/app/"
+            test ! -e "$root/resources/app/server.json"
+            printf '%s\n' 'Launch AudioShelfDesktop.exe on Windows or ./AudioShelfDesktop on Linux.' 'Enter your Audiobookshelf HTTPS address and click Connect. No JSON editing is required.' >"$root/START-HERE.txt"
+            if [ "$platform" = win32 ]; then
+              mv "$root/electron.exe" "$root/AudioShelfDesktop.exe"
+              (cd "work/$platform"; zip -qr "../../dist/AudioShelfDesktop-$version-windows-x64.zip" AudioShelfDesktop)
+              unzip -tq "dist/AudioShelfDesktop-$version-windows-x64.zip"
+            else
+              mv "$root/electron" "$root/AudioShelfDesktop"
+              tar -C "work/$platform" -czf "dist/AudioShelfDesktop-$version-linux-x64.tar.gz" AudioShelfDesktop
+              tar -tzf "dist/AudioShelfDesktop-$version-linux-x64.tar.gz" >/dev/null
+            fi
+          done
+          bash packaging/debian/build.sh "$version" work/linux/AudioShelfDesktop
+          (cd dist; sha256sum *.zip *.tar.gz *.deb >SHA256SUMS.txt)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v1.0.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'v1.0.2 already exists; not overwriting it.'
+            exit 0
+          fi
+          cat >release-notes.md <<'EOF'
+          Adds first-run graphical server setup and an in-app Change Server Address menu. No server is preconfigured. Windows x64 portable ZIP, Linux x64 portable tar.gz, and Linux amd64 .deb are included. No unsigned Windows installer or macOS package is included.
+          EOF
+          gh release create v1.0.2 dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "AudioShelfDesktop v1.0.2" --notes-file release-notes.md

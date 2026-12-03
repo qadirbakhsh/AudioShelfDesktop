@@ -1,11 +1,11 @@
 {
   "name": "audio-shelf-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.cjs"
+    "check": "node --check main.cjs && node --check setup-renderer.js && node --test"
   },
   "devDependencies": {
     "electron": "45.6.0"
