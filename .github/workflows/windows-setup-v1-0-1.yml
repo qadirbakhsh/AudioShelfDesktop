@@ -1,11 +1,8 @@
-name: Windows Setup v1.0.1
+name: Windows Setup signing preparation
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/windows-setup-v1-0-1.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency: audio-shelf-desktop-setup-v101
 jobs:
   setup:
@@ -82,23 +79,3 @@ jobs:
           $out = Join-Path $root 'dist\Windows-Setup-SHA256.txt'
           "$((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower())  $(Split-Path $exe -Leaf)" | Set-Content $out -Encoding ascii
           Copy-Item AudioShelfDesktop.iss dist/AudioShelfDesktop-1.0.1-Windows-Installer-Recipe.iss
-      - name: Attach the installer to the audited release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $repo = $env:GITHUB_REPOSITORY
-          $ready = $false
-          $ProgressPreference = 'SilentlyContinue'
-          for ($i=0; $i -lt 44; $i++) {
-            $tag = gh api "repos/$repo/git/ref/tags/v1.0.1" --jq '.object.sha' 2>$null
-            if ($LASTEXITCODE -eq 0 -and $tag -eq '11dc7695298200560a2f10297fd26c20d5e288d0') {
-              $release = gh release view v1.0.1 --repo $repo --json isDraft 2>$null
-              if ($LASTEXITCODE -eq 0 -and -not ($release | ConvertFrom-Json).isDraft) { $ready = $true; break }
-            }
-            Start-Sleep -Seconds 15
-          }
-          if (!$ready) { throw 'The expected public v1.0.1 release has not been published' }
-          $files = Get-ChildItem -LiteralPath dist -File | Select-Object -ExpandProperty FullName
-          gh release upload v1.0.1 @files --repo $repo
-          if ($LASTEXITCODE) { throw 'Installer asset upload failed' }
