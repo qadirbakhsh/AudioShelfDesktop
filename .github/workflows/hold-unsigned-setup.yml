@@ -1,0 +1,16 @@
+name: Hold unsigned Windows setup
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hold-unsigned-setup.yml']
+permissions:
+  contents: read
+concurrency:
+  group: audio-shelf-desktop-setup-v101
+  cancel-in-progress: true
+jobs:
+  hold:
+    if: github.repository == 'qadirbakhsh/AudioShelfDesktop'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Unsigned Windows installer publication is on hold."
